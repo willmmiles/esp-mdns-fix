@@ -4082,14 +4082,41 @@ static mdns_search_once_t *_mdns_search_init(const char *name, const char *servi
 }
 
 /**
- * @brief  Mark search as finished and remove it from search chain
+ * @brief  Check if a search is still in the search_once linked list.
+ *         Must be called with service lock held.
+ */
+static bool _mdns_search_is_in_list(mdns_search_once_t *search)
+{
+    mdns_search_once_t *s = _mdns_server->search_once;
+    while (s) {
+        if (s == search) {
+            return true;
+        }
+        s = s->next;
+    }
+    return false;
+}
+
+/**
+ * @brief  Mark search as finished and remove it from search chain.
+ *
+ * Guards against stale pointers: mdns_query_async_delete() may have already
+ * detached and freed this search while an ACTION_SEARCH_END was still queued.
+ * The notifier is cleared before calling to prevent double-invocation if
+ * _mdns_search_finish() is reached from both _mdns_search_finish_done() (max results)
+ * and ACTION_SEARCH_END (timeout) for the same search.
  */
 static void _mdns_search_finish(mdns_search_once_t *search)
 {
+    if (!_mdns_search_is_in_list(search)) {
+        return;  /* Already freed by mdns_query_async_delete() */
+    }
     search->state = SEARCH_OFF;
     queueDetach(mdns_search_once_t, _mdns_server->search_once, search);
     if (search->notifier) {
-        search->notifier(search);
+        mdns_query_notify_t notifier = search->notifier;
+        search->notifier = NULL;
+        notifier(search);
     }
     xSemaphoreGive(search->done_semaphore);
 }
@@ -4637,7 +4664,13 @@ static void _mdns_free_action(mdns_action_t *action)
     case ACTION_SEARCH_SEND:
     //fallthrough
     case ACTION_SEARCH_END:
-        _mdns_search_free(action->data.search_add.search);
+        /* ADD actions hold searches not yet in the list — always safe to free.
+         * SEND/END actions reference searches that may have been removed and
+         * freed by mdns_query_async_delete(). Only free if still in the list. */
+        if (action->type == ACTION_SEARCH_ADD ||
+                _mdns_search_is_in_list(action->data.search_add.search)) {
+            _mdns_search_free(action->data.search_add.search);
+        }
         break;
     case ACTION_TX_HANDLE:
         // Do not free the packet. Until the action runs and unlinks it, the packet is still
@@ -5916,11 +5949,19 @@ esp_err_t mdns_query_async_delete(mdns_search_once_t *search)
     if (!search) {
         return ESP_ERR_INVALID_ARG;
     }
-    if (search->state != SEARCH_OFF) {
-        return ESP_ERR_INVALID_STATE;
-    }
 
     MDNS_SERVICE_LOCK();
+    if (search->state != SEARCH_OFF) {
+        MDNS_SERVICE_UNLOCK();
+        return ESP_ERR_INVALID_STATE;
+    }
+    /* Defensively detach from the search list before freeing.
+     * Normally _mdns_search_finish() already called queueDetach, but in the race
+     * window (timer set SEARCH_OFF, ACTION_SEARCH_END not yet processed)
+     * the search may still be in the list. Without this, _mdns_search_finish()
+     * or the CLEANUP handler would access freed memory. */
+    queueDetach(mdns_search_once_t, _mdns_server->search_once, search);
+    search->notifier = NULL;
     _mdns_search_free(search);
     MDNS_SERVICE_UNLOCK();
 
