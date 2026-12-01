@@ -5072,9 +5072,10 @@ static esp_err_t _mdns_service_task_stop(void)
         mdns_action_t action;
         mdns_action_t *a = &action;
         action.type = ACTION_TASK_STOP;
-        if (xQueueSend(_mdns_server->action_queue, &a, (TickType_t)0) != pdPASS) {
-            _mdns_service_task_handle = NULL;
-        }
+        // Block until the stop request is queued: the service task always drains the queue, and
+        // deleting it without its cooperation could interrupt an action while it holds
+        // _mdns_service_semaphore. Only called from mdns_free(), never from the service task.
+        xQueueSend(_mdns_server->action_queue, &a, portMAX_DELAY);
         while (_mdns_service_task_handle) {
             vTaskDelay(10 / portTICK_PERIOD_MS);
         }
