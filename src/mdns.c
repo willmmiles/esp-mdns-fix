@@ -409,7 +409,10 @@ static mdns_srv_item_t *_mdns_get_service_item_instance(const char *instance, co
  *
  * @return the address after the parsed FQDN in the packet or NULL on error
  */
-static const uint8_t *_mdns_read_fqdn(const uint8_t *packet, const uint8_t *start, mdns_name_t *name, char *buf, size_t packet_len)
+#define MDNS_FQDN_MAX_COMPRESSION_DEPTH 16
+
+static const uint8_t *_mdns_read_fqdn_impl(const uint8_t *packet, const uint8_t *start, mdns_name_t *name,
+        char *buf, size_t packet_len, unsigned compression_depth)
 {
     size_t index = 0;
     const uint8_t *packet_end = packet + packet_len;
@@ -454,13 +457,23 @@ static const uint8_t *_mdns_read_fqdn(const uint8_t *packet, const uint8_t *star
                 //reference address can not be after where we are
                 return NULL;
             }
-            if (_mdns_read_fqdn(packet, packet + address, name, buf, packet_len)) {
+            if (compression_depth >= MDNS_FQDN_MAX_COMPRESSION_DEPTH) {
+                return NULL;
+            }
+            if (_mdns_read_fqdn_impl(packet, packet + address, name, buf, packet_len,
+                                     compression_depth + 1)) {
                 return start + index;
             }
             return NULL;
         }
     }
     return start + index + 1;
+}
+
+static const uint8_t *_mdns_read_fqdn(const uint8_t *packet, const uint8_t *start, mdns_name_t *name, char *buf,
+                                      size_t packet_len)
+{
+    return _mdns_read_fqdn_impl(packet, start, name, buf, packet_len, 0);
 }
 
 /**
@@ -3517,7 +3530,8 @@ void mdns_parse_packet(mdns_rx_packet_t *packet)
             }
 
             if (type == MDNS_TYPE_PTR) {
-                if (!_mdns_parse_fqdn(data, data_ptr, name, len)) {
+                size_t rdata_bound = (size_t)(data_ptr + data_len - data);
+                if (!_mdns_parse_fqdn(data, data_ptr, name, rdata_bound)) {
                     continue;//error
                 }
                 if (search_result) {
@@ -3556,7 +3570,8 @@ void mdns_parse_packet(mdns_rx_packet_t *packet)
                     }
                 }
 
-                if (!_mdns_parse_fqdn(data, data_ptr + MDNS_SRV_FQDN_OFFSET, name, len)) {
+                size_t rdata_bound = (size_t)(data_ptr + data_len - data);
+                if (!_mdns_parse_fqdn(data, data_ptr + MDNS_SRV_FQDN_OFFSET, name, rdata_bound)) {
                     continue;//error
                 }
                 if (data_ptr + MDNS_SRV_PORT_OFFSET + 1 >= data + len) {
