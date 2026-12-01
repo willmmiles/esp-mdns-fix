@@ -4634,7 +4634,8 @@ static void _mdns_free_action(mdns_action_t *action)
         _mdns_search_free(action->data.search_add.search);
         break;
     case ACTION_TX_HANDLE:
-        _mdns_free_tx_packet(action->data.tx_handle.packet);
+        // Do not free the packet. Until the action runs and unlinks it, the packet is still
+        // in the TX queue, which owns it and frees it (_mdns_clear_tx_queue_head()).
         break;
     case ACTION_RX_HANDLE:
         _mdns_packet_free(action->data.rx_handle.packet);
