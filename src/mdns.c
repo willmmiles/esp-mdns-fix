@@ -3708,6 +3708,9 @@ void mdns_parse_packet(mdns_rx_packet_t *packet)
             }
 #if CONFIG_LWIP_IPV6
             else if (type == MDNS_TYPE_AAAA) {//ipv6
+                if (data_len < MDNS_ANSWER_AAAA_SIZE) {
+                    continue; // malformed AAAA record, RDATA smaller than an IPv6 address
+                }
                 esp_ip_addr_t ip6;
                 ip6.type = ESP_IPADDR_TYPE_V6;
                 memcpy(ip6.u_addr.ip6.addr, data_ptr, MDNS_ANSWER_AAAA_SIZE);
@@ -3758,6 +3761,9 @@ void mdns_parse_packet(mdns_rx_packet_t *packet)
             }
 #endif
             else if (type == MDNS_TYPE_A) {
+                if (data_len < 4) {
+                    continue; // malformed A record, RDATA smaller than an IPv4 address
+                }
                 esp_ip_addr_t ip;
                 ip.type = ESP_IPADDR_TYPE_V4;
                 memcpy(&(ip.u_addr.ip4.addr), data_ptr, 4);
