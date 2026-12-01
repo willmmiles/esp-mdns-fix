@@ -5316,6 +5316,14 @@ void mdns_free(void)
         vQueueDelete(_mdns_server->action_queue);
     }
     _mdns_clear_tx_queue_head();
+    // mdns_service_remove_all() above only queues ACTION_SERVICES_CLEAR, and fails if the action
+    // queue is full; free any services it left behind. The service task is stopped here.
+    while (_mdns_server->services) {
+        mdns_srv_item_t *s = _mdns_server->services;
+        _mdns_server->services = s->next;
+        _mdns_free_service(s->service);
+        free(s);
+    }
     while (_mdns_server->search_once) {
         mdns_search_once_t *h = _mdns_server->search_once;
         _mdns_server->search_once = h->next;
