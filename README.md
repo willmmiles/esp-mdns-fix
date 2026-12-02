@@ -59,20 +59,23 @@ Notable fixes for remotely triggerable crashes:
   and TXT records.
 
 Fixes were selected from the upstream history after `c73c797` for memory
-safety on the receive path and the init/deinit cycle WLED performs on
-reconnect (`MDNS.end()` → `mdns_free()`, which also removes all services).
-Not applied:
+safety and correctness of the receive path, queries, and the init/deinit
+cycle (`mdns_free()` → `mdns_init()`, which e.g. WLED performs on every
+reconnect via `MDNS.end()` / `MDNS.begin()`). Not applied:
 
 - Fixes to code that does not exist in this version (e.g. browse, subtype
-  bye, txt copy helpers).
-- Fixes only reachable through delegated hosts or single-service removal
-  (`mdns_delegate_hostname_*()`, `mdns_service_remove*()`; `25b3d5f`). WLED
-  does not call these; `ESPmDNS` reaches `mdns_service_remove()` only through
-  `disableArduino()` / `disableWorkstation()`.
+  bye, txt copy helpers). This includes `25b3d5f`, which fixes a removal loop
+  introduced by the `8a69050` refactor; the 4.4 `ACTION_SERVICE_DEL` handler
+  already removes only the one matching entry.
 - The larger API-race refactors (`8a69050`, `21c84bf`) and the commits that
-  depend on them, including `169405b` for `mdns_service_remove_all()`. That
-  path is reachable from `mdns_free()`; its failure modes there are covered by
-  local fixes instead.
+  depend on them, including `169405b` for `mdns_service_remove_all()`. These
+  change how every public API call reaches the service task. The failure
+  modes of the `mdns_free()` path are covered by local fixes instead.
+
+Known limitation, shared with upstream: public API calls hand their work to
+the service task through a fixed-size action queue without waiting, so they
+fail with `ESP_ERR_NO_MEM` while the queue is full (e.g. during an mDNS
+flood). Callers should check the result and retry.
 
 Later upstream releases (mdns >= 1.0.8) require ESP-IDF >= 5.0 and change
 public struct layouts, so they cannot be used as drop-in replacements.
