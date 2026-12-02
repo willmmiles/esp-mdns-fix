@@ -11,6 +11,15 @@
 
 static const char *ip_protocol_str[] = {"V4", "V6", "MAX"};
 
+static int mdns_report_error(esp_err_t err, const char *call)
+{
+    if (err != ESP_OK) {
+        printf("ERROR: %s failed: %s\n", call, esp_err_to_name(err));
+        return 1;
+    }
+    return 0;
+}
+
 static void mdns_print_results(mdns_result_t *results)
 {
     mdns_result_t *r = results;
@@ -506,15 +515,21 @@ static int cmd_mdns_init(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_init() );
+    if (mdns_report_error(mdns_init(), "mdns_init")) {
+        return 1;
+    }
 
     if (mdns_init_args.hostname->count) {
-        ESP_ERROR_CHECK( mdns_hostname_set(mdns_init_args.hostname->sval[0]) );
+        if (mdns_report_error(mdns_hostname_set(mdns_init_args.hostname->sval[0]), "mdns_hostname_set")) {
+            return 1;
+        }
         printf("MDNS: Hostname: %s\n", mdns_init_args.hostname->sval[0]);
     }
 
     if (mdns_init_args.instance->count) {
-        ESP_ERROR_CHECK( mdns_instance_name_set(mdns_init_args.instance->sval[0]) );
+        if (mdns_report_error(mdns_instance_name_set(mdns_init_args.instance->sval[0]), "mdns_instance_name_set")) {
+            return 1;
+        }
         printf("MDNS: Instance: %s\n", mdns_init_args.instance->sval[0]);
     }
 
@@ -575,8 +590,7 @@ static int cmd_mdns_set_hostname(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_hostname_set(mdns_set_hostname_args.hostname->sval[0]) );
-    return 0;
+    return mdns_report_error(mdns_hostname_set(mdns_set_hostname_args.hostname->sval[0]), "mdns_hostname_set");
 }
 
 static void register_mdns_set_hostname(void)
@@ -613,8 +627,7 @@ static int cmd_mdns_set_instance(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_instance_name_set(mdns_set_instance_args.instance->sval[0]) );
-    return 0;
+    return mdns_report_error(mdns_instance_name_set(mdns_set_instance_args.instance->sval[0]), "mdns_instance_name_set");
 }
 
 static void register_mdns_set_instance(void)
@@ -721,7 +734,9 @@ static int cmd_mdns_service_add(int argc, char **argv)
         }
     }
 
-    ESP_ERROR_CHECK( mdns_service_add(instance, mdns_add_args.service->sval[0], mdns_add_args.proto->sval[0], mdns_add_args.port->ival[0], items, mdns_add_args.txt->count) );
+    if (mdns_report_error(mdns_service_add(instance, mdns_add_args.service->sval[0], mdns_add_args.proto->sval[0], mdns_add_args.port->ival[0], items, mdns_add_args.txt->count), "mdns_service_add")) {
+        return 1;
+    }
     free(items);
     return 0;
 }
@@ -765,8 +780,7 @@ static int cmd_mdns_service_remove(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_service_remove(mdns_remove_args.service->sval[0], mdns_remove_args.proto->sval[0]) );
-    return 0;
+    return mdns_report_error(mdns_service_remove(mdns_remove_args.service->sval[0], mdns_remove_args.proto->sval[0]), "mdns_service_remove");
 }
 
 static void register_mdns_service_remove(void)
@@ -806,8 +820,7 @@ static int cmd_mdns_service_instance_set(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_service_instance_name_set(mdns_service_instance_set_args.service->sval[0], mdns_service_instance_set_args.proto->sval[0], mdns_service_instance_set_args.instance->sval[0]) );
-    return 0;
+    return mdns_report_error(mdns_service_instance_name_set(mdns_service_instance_set_args.service->sval[0], mdns_service_instance_set_args.proto->sval[0], mdns_service_instance_set_args.instance->sval[0]), "mdns_service_instance_name_set");
 }
 
 static void register_mdns_service_instance_set(void)
@@ -848,8 +861,7 @@ static int cmd_mdns_service_port_set(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_service_port_set(mdns_service_port_set_args.service->sval[0], mdns_service_port_set_args.proto->sval[0], mdns_service_port_set_args.port->ival[0]) );
-    return 0;
+    return mdns_report_error(mdns_service_port_set(mdns_service_port_set_args.service->sval[0], mdns_service_port_set_args.proto->sval[0], mdns_service_port_set_args.port->ival[0]), "mdns_service_port_set");
 }
 
 static void register_mdns_service_port_set(void)
@@ -899,7 +911,9 @@ static int cmd_mdns_service_txt_replace(int argc, char **argv)
 
         }
     }
-    ESP_ERROR_CHECK( mdns_service_txt_set(mdns_txt_replace_args.service->sval[0], mdns_txt_replace_args.proto->sval[0], items, mdns_txt_replace_args.txt->count) );
+    if (mdns_report_error(mdns_service_txt_set(mdns_txt_replace_args.service->sval[0], mdns_txt_replace_args.proto->sval[0], items, mdns_txt_replace_args.txt->count), "mdns_service_txt_set")) {
+        return 1;
+    }
     free(items);
     return 0;
 }
@@ -943,8 +957,7 @@ static int cmd_mdns_service_txt_set(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_service_txt_item_set(mdns_txt_set_args.service->sval[0], mdns_txt_set_args.proto->sval[0], mdns_txt_set_args.var->sval[0], mdns_txt_set_args.value->sval[0]) );
-    return 0;
+    return mdns_report_error(mdns_service_txt_item_set(mdns_txt_set_args.service->sval[0], mdns_txt_set_args.proto->sval[0], mdns_txt_set_args.var->sval[0], mdns_txt_set_args.value->sval[0]), "mdns_service_txt_item_set");
 }
 
 static void register_mdns_service_txt_set(void)
@@ -986,8 +999,7 @@ static int cmd_mdns_service_txt_remove(int argc, char **argv)
         return 1;
     }
 
-    ESP_ERROR_CHECK( mdns_service_txt_item_remove(mdns_txt_remove_args.service->sval[0], mdns_txt_remove_args.proto->sval[0], mdns_txt_remove_args.var->sval[0]) );
-    return 0;
+    return mdns_report_error(mdns_service_txt_item_remove(mdns_txt_remove_args.service->sval[0], mdns_txt_remove_args.proto->sval[0], mdns_txt_remove_args.var->sval[0]), "mdns_service_txt_item_remove");
 }
 
 static void register_mdns_service_txt_remove(void)
@@ -1010,8 +1022,7 @@ static void register_mdns_service_txt_remove(void)
 
 static int cmd_mdns_service_remove_all(int argc, char **argv)
 {
-    mdns_service_remove_all();
-    return 0;
+    return mdns_report_error(mdns_service_remove_all(), "mdns_service_remove_all");
 }
 
 static void register_mdns_service_remove_all(void)
