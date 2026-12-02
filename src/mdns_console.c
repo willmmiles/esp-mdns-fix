@@ -715,7 +715,7 @@ static int cmd_mdns_service_add(int argc, char **argv)
         return 1;
     }
 
-    if (!mdns_add_args.service->sval[0] || !mdns_add_args.proto->sval[0] || !mdns_add_args.port->ival[0]) {
+    if (!mdns_add_args.service->sval[0] || !mdns_add_args.proto->sval[0] || mdns_add_args.port->ival[0] < 1 || mdns_add_args.port->ival[0] > UINT16_MAX) {
         printf("ERROR: Bad arguments!\n");
         return 1;
     }
@@ -856,7 +856,7 @@ static int cmd_mdns_service_port_set(int argc, char **argv)
         return 1;
     }
 
-    if (!mdns_service_port_set_args.service->sval[0] || !mdns_service_port_set_args.proto->sval[0] || !mdns_service_port_set_args.port->ival[0]) {
+    if (!mdns_service_port_set_args.service->sval[0] || !mdns_service_port_set_args.proto->sval[0] || mdns_service_port_set_args.port->ival[0] < 1 || mdns_service_port_set_args.port->ival[0] > UINT16_MAX) {
         printf("ERROR: Bad arguments!\n");
         return 1;
     }
