@@ -39,7 +39,40 @@ shipped `include/mdns/include/*.h` byte-for-byte (modulo line endings).
 Configuration comes from the framework's precompiled `sdkconfig.h`, as for the
 original build.
 
-No fixes are applied in this commit; the sources are the unmodified base.
+## Changes
+
+Every change on top of the base is a separate commit; see
+`git log 385504d..` for the full list. Fixes taken from upstream name the
+espressif/esp-protocols commit they came from: cherry-picks keep the upstream
+author (with a note where a hunk was adapted or dropped), rewritten ports say
+"Backport of" (`git log --grep=espressif/esp-protocols 385504d..`). The rest
+are local fixes for bugs still present upstream.
+
+Notable fixes for remotely triggerable crashes:
+
+- NULL `q->answers` dereference in `_mdns_remove_scheduled_answer()`
+  (wled/WLED#6005; upstream `4fa3023`).
+- Unbounded recursion in name decompression, overflowing the mDNS task stack
+  ([GHSA-7fpr-vjw5-2c86](https://github.com/espressif/esp-protocols/security/advisories/GHSA-7fpr-vjw5-2c86);
+  upstream `95c882c`).
+- Out-of-bounds accesses on malformed compression pointers, A/AAAA records
+  and TXT records.
+
+Fixes were selected from the upstream history after `c73c797` for memory
+safety on the receive path and the init/deinit cycle WLED performs on
+reconnect (`MDNS.end()` → `mdns_free()`, which also removes all services).
+Not applied:
+
+- Fixes to code that does not exist in this version (e.g. browse, subtype
+  bye, txt copy helpers).
+- Fixes only reachable through delegated hosts or single-service removal
+  (`mdns_delegate_hostname_*()`, `mdns_service_remove*()`; `25b3d5f`). WLED
+  does not call these; `ESPmDNS` reaches `mdns_service_remove()` only through
+  `disableArduino()` / `disableWorkstation()`.
+- The larger API-race refactors (`8a69050`, `21c84bf`) and the commits that
+  depend on them, including `169405b` for `mdns_service_remove_all()`. That
+  path is reachable from `mdns_free()`; its failure modes there are covered by
+  local fixes instead.
 
 Later upstream releases (mdns >= 1.0.8) require ESP-IDF >= 5.0 and change
 public struct layouts, so they cannot be used as drop-in replacements.
