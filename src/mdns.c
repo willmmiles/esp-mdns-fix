@@ -467,6 +467,10 @@ static const uint8_t *_mdns_read_fqdn_impl(const uint8_t *packet, const uint8_t 
             return NULL;
         }
     }
+    if (start + index >= packet_end) {
+        // ran out of data before the terminating zero label
+        return NULL;
+    }
     return start + index + 1;
 }
 
