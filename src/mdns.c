@@ -1439,13 +1439,14 @@ static void _mdns_schedule_tx_packet(mdns_tx_packet_t *packet, uint32_t ms_after
     }
     packet->send_at = (xTaskGetTickCount() * portTICK_PERIOD_MS) + ms_after;
     packet->next = NULL;
-    if (!_mdns_server->tx_queue_head || _mdns_server->tx_queue_head->send_at > packet->send_at) {
+    // compare via signed difference: send_at wraps with the tick count (~49.7 days at 1 kHz)
+    if (!_mdns_server->tx_queue_head || (int32_t)(_mdns_server->tx_queue_head->send_at - packet->send_at) > 0) {
         packet->next = _mdns_server->tx_queue_head;
         _mdns_server->tx_queue_head = packet;
         return;
     }
     mdns_tx_packet_t *q = _mdns_server->tx_queue_head;
-    while (q->next && q->next->send_at <= packet->send_at) {
+    while (q->next && (int32_t)(q->next->send_at - packet->send_at) <= 0) {
         q = q->next;
     }
     packet->next = q->next;
