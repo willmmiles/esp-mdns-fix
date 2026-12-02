@@ -59,7 +59,7 @@ static int cmd_mdns_query_a(int argc, char **argv)
     }
 
     const char *hostname = mdns_query_a_args.hostname->sval[0];
-    int timeout = mdns_query_a_args.timeout->ival[0];
+    int timeout = mdns_query_a_args.timeout->count ? mdns_query_a_args.timeout->ival[0] : 0;
 
     if (!hostname || !hostname[0]) {
         printf("ERROR: Hostname not supplied\n");
@@ -117,7 +117,7 @@ static int cmd_mdns_query_aaaa(int argc, char **argv)
     }
 
     const char *hostname = mdns_query_a_args.hostname->sval[0];
-    int timeout = mdns_query_a_args.timeout->ival[0];
+    int timeout = mdns_query_a_args.timeout->count ? mdns_query_a_args.timeout->ival[0] : 0;
 
     if (!hostname || !hostname[0]) {
         printf("ERROR: Hostname not supplied\n");
@@ -185,7 +185,7 @@ static int cmd_mdns_query_srv(int argc, char **argv)
     const char *instance = mdns_query_srv_args.instance->sval[0];
     const char *service = mdns_query_srv_args.service->sval[0];
     const char *proto = mdns_query_srv_args.proto->sval[0];
-    int timeout = mdns_query_srv_args.timeout->ival[0];
+    int timeout = mdns_query_srv_args.timeout->count ? mdns_query_srv_args.timeout->ival[0] : 0;
 
     if (timeout <= 0) {
         timeout = 1000;
@@ -246,7 +246,7 @@ static int cmd_mdns_query_txt(int argc, char **argv)
     const char *instance = mdns_query_txt_args.instance->sval[0];
     const char *service = mdns_query_txt_args.service->sval[0];
     const char *proto = mdns_query_txt_args.proto->sval[0];
-    int timeout = mdns_query_txt_args.timeout->ival[0];
+    int timeout = mdns_query_txt_args.timeout->count ? mdns_query_txt_args.timeout->ival[0] : 0;
 
     printf("Query TXT: %s.%s.%s.local, Timeout: %d\n", instance, service, proto, timeout);
 
@@ -307,8 +307,8 @@ static int cmd_mdns_query_ptr(int argc, char **argv)
 
     const char *service = mdns_query_ptr_args.service->sval[0];
     const char *proto = mdns_query_ptr_args.proto->sval[0];
-    int timeout = mdns_query_ptr_args.timeout->ival[0];
-    int max_results = mdns_query_ptr_args.max_results->ival[0];
+    int timeout = mdns_query_ptr_args.timeout->count ? mdns_query_ptr_args.timeout->ival[0] : 0;
+    int max_results = mdns_query_ptr_args.max_results->count ? mdns_query_ptr_args.max_results->ival[0] : 0;
 
     if (timeout <= 0) {
         timeout = 5000;
@@ -371,8 +371,8 @@ static int cmd_mdns_query_ip(int argc, char **argv)
     }
 
     const char *hostname = mdns_query_ip_args.hostname->sval[0];
-    int timeout = mdns_query_ip_args.timeout->ival[0];
-    int max_results = mdns_query_ip_args.max_results->ival[0];
+    int timeout = mdns_query_ip_args.timeout->count ? mdns_query_ip_args.timeout->ival[0] : 0;
+    int max_results = mdns_query_ip_args.max_results->count ? mdns_query_ip_args.max_results->ival[0] : 0;
 
     if (!hostname || !hostname[0]) {
         printf("ERROR: Hostname not supplied\n");
@@ -443,8 +443,8 @@ static int cmd_mdns_query_svc(int argc, char **argv)
     const char *instance = mdns_query_svc_args.instance->sval[0];
     const char *service = mdns_query_svc_args.service->sval[0];
     const char *proto = mdns_query_svc_args.proto->sval[0];
-    int timeout = mdns_query_svc_args.timeout->ival[0];
-    int max_results = mdns_query_svc_args.max_results->ival[0];
+    int timeout = mdns_query_svc_args.timeout->count ? mdns_query_svc_args.timeout->ival[0] : 0;
+    int max_results = mdns_query_svc_args.max_results->count ? mdns_query_svc_args.max_results->ival[0] : 0;
 
     if (timeout <= 0) {
         timeout = 5000;
