@@ -508,12 +508,12 @@ static int cmd_mdns_init(int argc, char **argv)
 
     ESP_ERROR_CHECK( mdns_init() );
 
-    if (mdns_init_args.hostname->sval[0]) {
+    if (mdns_init_args.hostname->count) {
         ESP_ERROR_CHECK( mdns_hostname_set(mdns_init_args.hostname->sval[0]) );
         printf("MDNS: Hostname: %s\n", mdns_init_args.hostname->sval[0]);
     }
 
-    if (mdns_init_args.instance->sval[0]) {
+    if (mdns_init_args.instance->count) {
         ESP_ERROR_CHECK( mdns_instance_name_set(mdns_init_args.instance->sval[0]) );
         printf("MDNS: Instance: %s\n", mdns_init_args.instance->sval[0]);
     }
