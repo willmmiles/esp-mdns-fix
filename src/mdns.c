@@ -699,7 +699,8 @@ search_next:
         name.service[0] = 0;
         name.proto[0] = 0;
         name.domain[0] = 0;
-        const uint8_t *content = _mdns_read_fqdn(packet, len_location, &name, buf, packet_len);
+        // bound by what has been written: bytes past *index are left over from earlier packets
+        const uint8_t *content = _mdns_read_fqdn(packet, len_location, &name, buf, *index);
         if (!content) {
             //not a readable fqdn?
             goto search_next; // could be our unfinished fqdn, continue searching
