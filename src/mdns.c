@@ -5357,8 +5357,9 @@ void mdns_free(void)
     unregister_predefined_handlers();
 
     mdns_service_remove_all();
-    free_delegated_hostnames();
     _mdns_service_task_stop();
+    // only after the service task has stopped: it reads the host list while handling actions
+    free_delegated_hostnames();
     for (i = 0; i < MDNS_MAX_INTERFACES; i++) {
         for (j = 0; j < MDNS_IP_PROTOCOL_MAX; j++) {
             _mdns_pcb_deinit(i, j);
