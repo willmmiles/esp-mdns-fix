@@ -4664,11 +4664,10 @@ static void _mdns_free_action(mdns_action_t *action)
     case ACTION_SEARCH_SEND:
     //fallthrough
     case ACTION_SEARCH_END:
-        /* ADD actions hold searches not yet in the list — always safe to free.
-         * SEND/END actions reference searches that may have been removed and
-         * freed by mdns_query_async_delete(). Only free if still in the list. */
-        if (action->type == ACTION_SEARCH_ADD ||
-                _mdns_search_is_in_list(action->data.search_add.search)) {
+        /* Only ADD actions own their search: it is not in the list yet.
+         * SEND/END searches are either still in the list, which mdns_free()
+         * frees afterwards, or were already freed by mdns_query_async_delete(). */
+        if (action->type == ACTION_SEARCH_ADD) {
             _mdns_search_free(action->data.search_add.search);
         }
         break;
