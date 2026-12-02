@@ -5009,6 +5009,14 @@ static void _mdns_search_run(void)
 /**
  * @brief  the main MDNS service task. Packets are received and parsed here
  */
+// Stop request for the service task, used only when ACTION_TASK_STOP cannot be queued. The task
+// checks it after every action, so stopping does not depend on a free slot in the action queue.
+// The STOP action has static storage because it may still be queued when the task exits, and
+// mdns_free() must not free it.
+#define MDNS_TASK_STOP_QUEUE_TIMEOUT_MS 100
+static volatile bool _mdns_service_task_stop_requested;
+static mdns_action_t _mdns_service_task_stop_action = { .type = ACTION_TASK_STOP };
+
 static void _mdns_service_task(void *pvParameters)
 {
     mdns_action_t *a = NULL;
@@ -5021,6 +5029,9 @@ static void _mdns_service_task(void *pvParameters)
                 MDNS_SERVICE_LOCK();
                 _mdns_execute_action(a);
                 MDNS_SERVICE_UNLOCK();
+            }
+            if (_mdns_service_task_stop_requested) {
+                break;
             }
         } else {
             vTaskDelay(500 * portTICK_PERIOD_MS);
@@ -5085,6 +5096,7 @@ static esp_err_t _mdns_service_task_start(void)
         return ESP_FAIL;
     }
     if (!_mdns_service_task_handle) {
+        _mdns_service_task_stop_requested = false;
         xTaskCreatePinnedToCore(_mdns_service_task, "mdns", MDNS_SERVICE_STACK_DEPTH, NULL, MDNS_TASK_PRIORITY,
                                 (TaskHandle_t *const)(&_mdns_service_task_handle), MDNS_TASK_AFFINITY);
         if (!_mdns_service_task_handle) {
@@ -5110,13 +5122,17 @@ static esp_err_t _mdns_service_task_stop(void)
     _mdns_stop_timer();
     if (_mdns_service_task_handle) {
         TaskHandle_t task_handle = _mdns_service_task_handle;
-        mdns_action_t action;
-        mdns_action_t *a = &action;
-        action.type = ACTION_TASK_STOP;
-        // Block until the stop request is queued: the service task always drains the queue, and
-        // deleting it without its cooperation could interrupt an action while it holds
-        // _mdns_service_semaphore. Only called from mdns_free(), never from the service task.
-        xQueueSend(_mdns_server->action_queue, &a, portMAX_DELAY);
+        mdns_action_t *a = &_mdns_service_task_stop_action;
+        // Never delete the task without its cooperation: it could be interrupted mid-action while
+        // holding _mdns_service_semaphore. Normally STOP is queued behind the pending actions, so
+        // they still run (e.g. ACTION_SERVICES_CLEAR from mdns_free() sends the goodbye packets).
+        // If the queue stays full, fall back to the stop flag: set it first, then try to wake an
+        // idle task. If that send fails too, the queue is non-empty, so the task is busy and
+        // sees the flag after its current action. Only called from mdns_free(), never the task.
+        if (xQueueSend(_mdns_server->action_queue, &a, pdMS_TO_TICKS(MDNS_TASK_STOP_QUEUE_TIMEOUT_MS)) != pdPASS) {
+            _mdns_service_task_stop_requested = true;
+            xQueueSend(_mdns_server->action_queue, &a, (TickType_t)0);
+        }
         while (_mdns_service_task_handle) {
             vTaskDelay(10 / portTICK_PERIOD_MS);
         }
@@ -5352,7 +5368,9 @@ void mdns_free(void)
     if (_mdns_server->action_queue) {
         mdns_action_t *c;
         while (xQueueReceive(_mdns_server->action_queue, &c, 0) == pdTRUE) {
-            _mdns_free_action(c);
+            if (c != &_mdns_service_task_stop_action) {
+                _mdns_free_action(c);
+            }
         }
         vQueueDelete(_mdns_server->action_queue);
     }
