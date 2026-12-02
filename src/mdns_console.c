@@ -646,9 +646,21 @@ static void register_mdns_set_instance(void)
     ESP_ERROR_CHECK( esp_console_cmd_register(&cmd_set_instance) );
 }
 
+static void _free_items(mdns_txt_item_t *items, int count)
+{
+    if (!items) {
+        return;
+    }
+    for (int i = 0; i < count; i++) {
+        free((char *)items[i].key);
+        free((char *)items[i].value);
+    }
+    free(items);
+}
+
 static mdns_txt_item_t *_convert_items(const char **values, int count)
 {
-    int i = 0, e;
+    int i = 0;
     const char *value = NULL;
     mdns_txt_item_t *items = (mdns_txt_item_t *) malloc(sizeof(mdns_txt_item_t) * count);
     if (!items) {
@@ -690,11 +702,7 @@ static mdns_txt_item_t *_convert_items(const char **values, int count)
     return items;
 
 fail:
-    for (e = 0; e < i; e++) {
-        free((char *)items[e].key);
-        free((char *)items[e].value);
-    }
-    free(items);
+    _free_items(items, i);
     return NULL;
 }
 
@@ -734,11 +742,9 @@ static int cmd_mdns_service_add(int argc, char **argv)
         }
     }
 
-    if (mdns_report_error(mdns_service_add(instance, mdns_add_args.service->sval[0], mdns_add_args.proto->sval[0], mdns_add_args.port->ival[0], items, mdns_add_args.txt->count), "mdns_service_add")) {
-        return 1;
-    }
-    free(items);
-    return 0;
+    esp_err_t err = mdns_service_add(instance, mdns_add_args.service->sval[0], mdns_add_args.proto->sval[0], mdns_add_args.port->ival[0], items, mdns_add_args.txt->count);
+    _free_items(items, mdns_add_args.txt->count);
+    return mdns_report_error(err, "mdns_service_add");
 }
 
 static void register_mdns_service_add(void)
@@ -911,11 +917,9 @@ static int cmd_mdns_service_txt_replace(int argc, char **argv)
 
         }
     }
-    if (mdns_report_error(mdns_service_txt_set(mdns_txt_replace_args.service->sval[0], mdns_txt_replace_args.proto->sval[0], items, mdns_txt_replace_args.txt->count), "mdns_service_txt_set")) {
-        return 1;
-    }
-    free(items);
-    return 0;
+    esp_err_t err = mdns_service_txt_set(mdns_txt_replace_args.service->sval[0], mdns_txt_replace_args.proto->sval[0], items, mdns_txt_replace_args.txt->count);
+    _free_items(items, mdns_txt_replace_args.txt->count);
+    return mdns_report_error(err, "mdns_service_txt_set");
 }
 
 static void register_mdns_service_txt_replace(void)
