@@ -4988,7 +4988,7 @@ static void _mdns_search_run(void)
     }
     while (s) {
         if (s->state != SEARCH_OFF) {
-            if (now > (s->started_at + s->timeout)) {
+            if ((now - s->started_at) > s->timeout) { // wrap-safe: the tick count wraps after ~49.7 days
                 s->state = SEARCH_OFF;
                 if (_mdns_send_search_action(ACTION_SEARCH_END, s) != ESP_OK) {
                     s->state = SEARCH_RUNNING;
