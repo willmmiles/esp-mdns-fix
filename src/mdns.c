@@ -4960,6 +4960,9 @@ static void _mdns_scheduler_run(void)
             if (xQueueSend(_mdns_server->action_queue, &action, (TickType_t)0) != pdPASS) {
                 free(action);
                 p->queued = false;
+                // stop here: a later packet must not get an action ahead of this one, since
+                // ACTION_TX_HANDLE only sends the TX queue head
+                break;
             }
         } else {
             HOOK_MALLOC_FAILED;
