@@ -521,6 +521,7 @@ static int cmd_mdns_init(int argc, char **argv)
 
     if (mdns_init_args.hostname->count) {
         if (mdns_report_error(mdns_hostname_set(mdns_init_args.hostname->sval[0]), "mdns_hostname_set")) {
+            mdns_free(); // leave mDNS stopped so the command can be retried
             return 1;
         }
         printf("MDNS: Hostname: %s\n", mdns_init_args.hostname->sval[0]);
@@ -528,6 +529,7 @@ static int cmd_mdns_init(int argc, char **argv)
 
     if (mdns_init_args.instance->count) {
         if (mdns_report_error(mdns_instance_name_set(mdns_init_args.instance->sval[0]), "mdns_instance_name_set")) {
+            mdns_free(); // leave mDNS stopped so the command can be retried
             return 1;
         }
         printf("MDNS: Instance: %s\n", mdns_init_args.instance->sval[0]);
